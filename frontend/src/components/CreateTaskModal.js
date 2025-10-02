@@ -1,0 +1,202 @@
+import React, { useState, useEffect } from 'react';
+import { tagService } from '../services/kanbanService';
+
+const CreateTaskModal = ({ column, boardMembers, onClose, onSubmit }) => {
+  const [formData, setFormData] = useState({
+    title: '',
+    description: '',
+    assigneeIds: [],
+    tagIds: []
+  });
+  const [tags, setTags] = useState([]);
+  const [loading, setLoading] = useState(false);
+
+  useEffect(() => {
+    fetchTags();
+  }, []);
+
+  const fetchTags = async () => {
+    try {
+      const tagsData = await tagService.getTags();
+      setTags(tagsData);
+    } catch (error) {
+      console.error('Failed to fetch tags:', error);
+    }
+  };
+
+  const handleChange = (e) => {
+    const { name, value } = e.target;
+    setFormData(prev => ({
+      ...prev,
+      [name]: value
+    }));
+  };
+
+  const handleAssigneeChange = (userId) => {
+    setFormData(prev => ({
+      ...prev,
+      assigneeIds: prev.assigneeIds.includes(userId)
+        ? prev.assigneeIds.filter(id => id !== userId)
+        : [...prev.assigneeIds, userId]
+    }));
+  };
+
+  const handleTagChange = (tagId) => {
+    setFormData(prev => ({
+      ...prev,
+      tagIds: prev.tagIds.includes(tagId)
+        ? prev.tagIds.filter(id => id !== tagId)
+        : [...prev.tagIds, tagId]
+    }));
+  };
+
+  const handleSubmit = async (e) => {
+    e.preventDefault();
+    if (!formData.title.trim()) return;
+
+    setLoading(true);
+    try {
+      await onSubmit(formData);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  return (
+    <div className="modal-overlay" onClick={onClose}>
+      <div className="modal-content task-detail-modal" onClick={(e) => e.stopPropagation()}>
+        <div className="modal-header">
+          <h2>Create Task in "{column.title}"</h2>
+          <button className="modal-close" onClick={onClose}>×</button>
+        </div>
+
+        <form onSubmit={handleSubmit}>
+          <div className="modal-body">
+            {/* Task Title Section */}
+            <div className="form-section">
+              <div className="section-header">
+                <h3>Task Information</h3>
+              </div>
+
+              <div className="form-group">
+                <label htmlFor="title">
+                  Task Title *
+                </label>
+                <input
+                  type="text"
+                  id="title"
+                  name="title"
+                  value={formData.title}
+                  onChange={handleChange}
+                  required
+                  autoFocus
+                  placeholder="Enter task title..."
+                />
+              </div>
+
+              <div className="form-group">
+                <label htmlFor="description">
+                  Description
+                </label>
+                <textarea
+                  id="description"
+                  name="description"
+                  value={formData.description}
+                  onChange={handleChange}
+                  rows={4}
+                  placeholder="Add a detailed description..."
+                />
+              </div>
+            </div>
+
+            {/* Assignees Section */}
+            <div className="members-section">
+              <h3>Assignees ({formData.assigneeIds.length} selected)</h3>
+              <div className="checkbox-group">
+                {boardMembers.map(member => (
+                  <label key={member.id} className="checkbox-item">
+                    <input
+                      type="checkbox"
+                      checked={formData.assigneeIds.includes(member.id)}
+                      onChange={() => handleAssigneeChange(member.id)}
+                    />
+                    <div className="user-info">
+                      <div className="user-avatar">
+                        {(member.name || member.email).charAt(0).toUpperCase()}
+                      </div>
+                      <div className="user-details">
+                        <span className="user-name">{member.name || member.email}</span>
+                        <span className="user-role">Board Member</span>
+                      </div>
+                    </div>
+                  </label>
+                ))}
+                {boardMembers.length === 0 && (
+                  <div className="empty-state">
+                    <p>No team members available</p>
+                    <small>Add members to the board first</small>
+                  </div>
+                )}
+              </div>
+            </div>
+
+            
+            <div className="members-section">
+              <h3>Tags ({formData.tagIds.length} selected)</h3>
+              <div className="checkbox-group">
+                {tags.map(tag => (
+                  <label key={tag.id} className="checkbox-item">
+                    <input
+                      type="checkbox"
+                      checked={formData.tagIds.includes(tag.id)}
+                      onChange={() => handleTagChange(tag.id)}
+                    />
+                    <div className="tag-info">
+                      <div className="tag-preview" style={{
+                        backgroundColor: tag.color || 'var(--gray-200)',
+                        color: tag.color ? '#fff' : 'var(--gray-700)',
+                        padding: '6px 12px',
+                        borderRadius: '16px',
+                        fontSize: '13px',
+                        fontWeight: '600',
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        gap: '6px'
+                      }}>
+                        <span className="tag-dot" style={{
+                          width: '8px',
+                          height: '8px',
+                          borderRadius: '50%',
+                          backgroundColor: tag.color ? '#fff' : 'var(--gray-500)',
+                          opacity: 0.8
+                        }}></span>
+                        {tag.name}
+                      </div>
+                    </div>
+                  </label>
+                ))}
+                {tags.length === 0 && (
+                  <div className="empty-state">
+                    <p>No tags available</p>
+                    <small>Create tags in board settings</small>
+                  </div>
+                )}
+              </div>
+            </div>
+          </div>
+
+          <div className="modal-actions">
+            <button type="button" className="btn btn-secondary" onClick={onClose}>
+              Cancel
+            </button>
+            <button type="submit" className="btn btn-primary" disabled={loading}>
+              {loading ? 'Creating...' : 'Create Task'}
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  );
+};
+
+export default CreateTaskModal;
